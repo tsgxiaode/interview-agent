@@ -1,4 +1,4 @@
-import { ref, onUnmounted } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 
 export function useTimer() {
   const seconds = ref(0)
@@ -21,11 +21,11 @@ export function useTimer() {
     seconds.value = 0
   }
 
-  const formatted = () => {
+  const formatted = computed(() => {
     const m = Math.floor(seconds.value / 60).toString().padStart(2, '0')
     const s = (seconds.value % 60).toString().padStart(2, '0')
     return `${m}:${s}`
-  }
+  })
 
   onUnmounted(stop)
 
