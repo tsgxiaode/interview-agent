@@ -1,7 +1,6 @@
-import json
+﻿import json
 import re
-from langchain_ollama import ChatOllama
-from config import LLM_MODEL, OLLAMA_BASE_URL
+from agents.llm_factory import get_llm
 from models.schemas import ResumeData, JDData, MatchAnalysis, Question, InterviewPhase
 
 QUESTION_GEN_PROMPT = """你是资深技术面试官。请根据以下信息，为候选人生成一套完整的面试题。
@@ -36,7 +35,7 @@ QUESTION_GEN_PROMPT = """你是资深技术面试官。请根据以下信息，�
 - 每道题都要有考察意图和参考答案要点"""
 
 
-def _extract_json(text: str) -> dict:
+def extract_json(text: str) -> dict:
     text = text.strip()
     text = re.sub(r'^```(?:json)?\s*', '', text)
     text = re.sub(r'\s*```$', '', text)
@@ -48,7 +47,7 @@ async def generate_questions(
     jd: JDData,
     match: MatchAnalysis,
 ) -> list[Question]:
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0.5)
+    llm = get_llm(temperature=0.5)
 
     project_summary = ""
     if resume.projects:
@@ -68,7 +67,7 @@ async def generate_questions(
     for _ in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
             questions = []
             for q in data.get("questions", []):
                 try:

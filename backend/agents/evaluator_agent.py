@@ -1,7 +1,6 @@
-import json
+﻿import json
 import re
-from langchain_ollama import ChatOllama
-from config import LLM_MODEL, OLLAMA_BASE_URL
+from agents.llm_factory import get_llm
 from models.schemas import Question, AnswerEvaluation
 
 EVALUATE_PROMPT = """请评估候选人对以下面试题的回答。
@@ -29,7 +28,7 @@ EVALUATE_PROMPT = """请评估候选人对以下面试题的回答。
 - 1-2分：基本答不上来或严重错误"""
 
 
-def _extract_json(text: str) -> dict:
+def extract_json(text: str) -> dict:
     text = text.strip()
     text = re.sub(r'^```(?:json)?\s*', '', text)
     text = re.sub(r'\s*```$', '', text)
@@ -37,7 +36,7 @@ def _extract_json(text: str) -> dict:
 
 
 async def evaluate_answer(question: Question, answer: str) -> AnswerEvaluation:
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0)
+    llm = get_llm(temperature=0)
     prompt = EVALUATE_PROMPT.format(
         question=question.content,
         intent=question.intent,
@@ -48,7 +47,7 @@ async def evaluate_answer(question: Question, answer: str) -> AnswerEvaluation:
     for _ in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
             return AnswerEvaluation(
                 question_id=question.id,
                 question=question.content,

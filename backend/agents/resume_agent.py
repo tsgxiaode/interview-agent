@@ -1,7 +1,6 @@
-import json
+﻿import json
 import re
-from langchain_ollama import ChatOllama
-from config import LLM_MODEL, OLLAMA_BASE_URL
+from agents.llm_factory import get_llm
 from models.schemas import ResumeData
 
 RESUME_PARSE_PROMPT = """你是一个专业的HR简历分析师。请解析以下简历内容，提取结构化信息。
@@ -20,24 +19,30 @@ RESUME_PARSE_PROMPT = """你是一个专业的HR简历分析师。请解析以�
 }}"""
 
 
-def _extract_json(text: str) -> dict:
-    """从模型输出中提取JSON，去掉可能的markdown标记"""
+def extract_json(text: str) -> dict:
+    """从模型输出中提取JSON，兼容deepseek-r1的<think>块和markdown标记"""
     text = text.strip()
-    # 去掉 ```json ... ``` 或 ``` ... ```
+    # 去掉 deepseek-r1 的 <think>...</think> 思考块
+    text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL).strip()
+    # 去掉 ```json ... ``` 标记
     text = re.sub(r'^```(?:json)?\s*', '', text)
     text = re.sub(r'\s*```$', '', text)
+    # 提取第一个 { ... } 块
+    match = re.search(r'\{.*\}', text, re.DOTALL)
+    if match:
+        text = match.group()
     return json.loads(text)
 
 
 async def parse_resume(resume_text: str) -> ResumeData:
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0)
-    prompt = RESUME_PARSE_PROMPT.format(resume_text=resume_text[:6000])  # 限制长度
+    llm = get_llm(temperature=0)
+    prompt = RESUME_PARSE_PROMPT.format(resume_text=resume_text[:3000])  # 限制长度
 
     last_error = None
     for attempt in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
             return ResumeData(raw_text=resume_text, **data)
         except Exception as e:
             last_error = e

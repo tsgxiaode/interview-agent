@@ -1,7 +1,6 @@
-import json
+﻿import json
 import re
-from langchain_ollama import ChatOllama
-from config import LLM_MODEL, OLLAMA_BASE_URL
+from agents.llm_factory import get_llm
 from models.schemas import JDData, JDSource
 
 JD_GENERATE_PROMPT = """你是一个资深的技术招聘专家。用户想要面试的岗位是：{position_title}
@@ -40,7 +39,7 @@ JD_PARSE_PROMPT = """你是一个资深的技术招聘专家。请解析以下�
 }}"""
 
 
-def _extract_json(text: str) -> dict:
+def extract_json(text: str) -> dict:
     text = text.strip()
     text = re.sub(r'^```(?:json)?\s*', '', text)
     text = re.sub(r'\s*```$', '', text)
@@ -55,13 +54,13 @@ async def process_jd(position_title: str, company: str = "", jd_text: str = "") 
 
 
 async def parse_jd_text(jd_text: str, position_title: str, company: str = "") -> JDData:
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0)
+    llm = get_llm(temperature=0)
     prompt = JD_PARSE_PROMPT.format(jd_text=jd_text[:4000])
 
     for _ in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
             return JDData(
                 source=JDSource.USER_INPUT,
                 company=company,
@@ -75,14 +74,14 @@ async def parse_jd_text(jd_text: str, position_title: str, company: str = "") ->
 
 
 async def generate_jd_from_title(position_title: str, company: str = "") -> JDData:
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0.3)
+    llm = get_llm(temperature=0.3)
     company_context = f"目标公司是：{company}。请结合该公司的业务特点调整要求。" if company else ""
     prompt = JD_GENERATE_PROMPT.format(position_title=position_title, company_context=company_context)
 
     for _ in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
             return JDData(
                 source=JDSource.AUTO_GENERATED,
                 company=company,

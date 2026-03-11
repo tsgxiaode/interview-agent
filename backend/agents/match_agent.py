@@ -1,7 +1,6 @@
-import json
+﻿import json
 import re
-from langchain_ollama import ChatOllama
-from config import LLM_MODEL, OLLAMA_BASE_URL
+from agents.llm_factory import get_llm
 from models.schemas import ResumeData, JDData, MatchAnalysis
 
 MATCH_PROMPT = """你是面试策略分析师。请对比以下候选人简历和目标岗位要求，给出匹配分析。
@@ -22,7 +21,7 @@ MATCH_PROMPT = """你是面试策略分析师。请对比以下候选人简历�
 }}"""
 
 
-def _extract_json(text: str) -> dict:
+def extract_json(text: str) -> dict:
     text = text.strip()
     text = re.sub(r'^```(?:json)?\s*', '', text)
     text = re.sub(r'\s*```$', '', text)
@@ -61,7 +60,7 @@ def _build_jd_summary(jd: JDData) -> str:
 
 
 async def analyze_match(resume: ResumeData, jd: JDData) -> MatchAnalysis:
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0)
+    llm = get_llm(temperature=0)
     prompt = MATCH_PROMPT.format(
         resume_summary=_build_resume_summary(resume),
         jd_summary=_build_jd_summary(jd),
@@ -70,7 +69,7 @@ async def analyze_match(resume: ResumeData, jd: JDData) -> MatchAnalysis:
     for _ in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
             return MatchAnalysis(**data)
         except Exception as e:
             print(f"匹配分析失败: {e}")

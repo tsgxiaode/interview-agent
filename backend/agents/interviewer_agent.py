@@ -1,7 +1,6 @@
-import json
+﻿import json
 import re
-from langchain_ollama import ChatOllama
-from config import LLM_MODEL, OLLAMA_BASE_URL
+from agents.llm_factory import get_llm
 from models.schemas import ResumeData, Question, AnswerEvaluation, InterviewPhase
 
 INTERVIEWER_SYSTEM_PROMPT = """你是一位资深的技术面试官，正在面试"{position_title}"岗位的候选人。
@@ -46,7 +45,7 @@ FIRST_QUESTION_PROMPT = """你是一位资深的技术面试官，正在开始�
 只输出面试官要说的话，不要有其他内容。"""
 
 
-def _extract_json(text: str) -> dict:
+def extract_json(text: str) -> dict:
     text = text.strip()
     text = re.sub(r'^```(?:json)?\s*', '', text)
     text = re.sub(r'\s*```$', '', text)
@@ -77,7 +76,7 @@ def _build_history(history: list[dict]) -> str:
 
 async def get_opening_message(session: dict) -> str:
     """生成面试开场白和第一个问题"""
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0.7)
+    llm = get_llm(temperature=0.7)
     questions = session["questions"]
     jd = session["jd"]
     first_q = questions[0].content if questions else "请做一个简短的自我介绍"
@@ -92,7 +91,7 @@ async def get_opening_message(session: dict) -> str:
 
 async def get_interviewer_response(session: dict, candidate_answer: str, evaluation: AnswerEvaluation) -> dict:
     """根据回答和评估结果，生成面试官下一步回复"""
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0.7)
+    llm = get_llm(temperature=0.7)
 
     questions: list[Question] = session["questions"]
     current_idx: int = session["current_question_index"]
@@ -127,7 +126,7 @@ async def get_interviewer_response(session: dict, candidate_answer: str, evaluat
     for _ in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
             return data
         except Exception as e:
             print(f"面试官响应生成失败: {e}")

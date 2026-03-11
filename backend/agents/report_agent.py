@@ -1,8 +1,7 @@
-import json
+﻿import json
 import re
 from datetime import datetime
-from langchain_ollama import ChatOllama
-from config import LLM_MODEL, OLLAMA_BASE_URL
+from agents.llm_factory import get_llm
 from models.schemas import InterviewReport, DimensionScores, QuestionReview
 
 REPORT_PROMPT = """你是面试评估专家。请根据以下面试数据生成完整的面试复盘报告。
@@ -39,7 +38,7 @@ REPORT_PROMPT = """你是面试评估专家。请根据以下面试数据生成�
 }}"""
 
 
-def _extract_json(text: str) -> dict:
+def extract_json(text: str) -> dict:
     text = text.strip()
     text = re.sub(r'^```(?:json)?\s*', '', text)
     text = re.sub(r'\s*```$', '', text)
@@ -71,7 +70,7 @@ async def generate_report(session: dict) -> InterviewReport:
         # 没有评估数据时生成最小报告
         return _minimal_report(session, duration_sec)
 
-    llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0)
+    llm = get_llm(temperature=0)
     prompt = REPORT_PROMPT.format(
         position_title=jd.title,
         duration=duration_min,
@@ -81,7 +80,7 @@ async def generate_report(session: dict) -> InterviewReport:
     for _ in range(2):
         try:
             response = await llm.ainvoke(prompt)
-            data = _extract_json(response.content)
+            data = extract_json(response.content)
 
             reviews = []
             for r in data.get("question_reviews", []):
